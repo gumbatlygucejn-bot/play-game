@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cosmic Clicker - Multiplayer</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            color: white;
+        }
+
+        .container {
+            max-width: 450px;
+            margin: 0 auto;
+            padding: 15px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .player-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid #ffd43b;
+            object-fit: cover;
+        }
+
+        .player-name {
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .score {
+            font-size: 42px;
+            font-weight: bold;
+            text-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            background: linear-gradient(135deg, #ffd43b, #ff6b6b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .stat {
+            background: rgba(255,255,255,0.1);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            background: rgba(255,255,255,0.1);
+            padding: 5px;
+            border-radius: 12px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .content {
+            flex: 1;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .page {
+            display: none;
+            height: 100%;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        /* ИГРА */
+        .planet-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+        }
+
+        .planet-container {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        .planet {
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle at 30% 30%, #ff6b6b, #c92a2a);
+            border-radius: 50%;
+            box-shadow: 
+                0 0 80px rgba(255, 107, 107, 0.6),
+                inset -20px -20px 40px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: transform 0.1s;
+            position: relative;
+            overflow: hidden;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .planet:active {
+            transform: scale(0.95) !important;
+            animation: none;
+        }
+
+        .planet::before {
+            content: '';
+            position: absolute;
+            top: 20%;
+            left: 20%;
+            width: 30%;
+            height: 30%;
+            background: radial-gradient(circle, rgba(255,255,255,0.4), transparent);
+            border-radius: 50%;
+        }
+
+        .crater {
+            position: absolute;
+            background: rgba(0,0,0,0.2);
+            border-radius: 50%;
+        }
+
+        .click-effect {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 212, 59, 0.8);
+            animation: ripple 0.6s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes ripple {
+            to {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        .floating-text {
+            position: absolute;
+            font-size: 28px;
+            font-weight: bold;
+            color: #ffd43b;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            z-index: 100;
+        }
+
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-120px) scale(1.3);
+            }
+        }
+
+        /* МАГАЗИН */
+        .shop-grid {
+            display: grid;
+            gap: 10px;
+        }
+
+        .upgrade-card {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.3), rgba(118, 75, 162, 0.3));
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 16px;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            backdrop-filter: blur(10px);
+        }
+
+        .upgrade-card:hover {
+            transform: translateX(5px);
+            border-color: #ffd43b;
+        }
+
+        .upgrade-card.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .upgrade-icon {
+            font-size: 32px;
+            margin-right: 12px;
+        }
+
+        .upgrade-info {
+            flex: 1;
+        }
+
+        .upgrade-name {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+
+        .upgrade-desc {
+            font-size: 12px;
+            opacity: 0.8;
+        }
+
+        .upgrade-count {
+            font-size: 12px;
+            color: #ffd43b;
+            margin-top: 2px;
+        }
+
+        .upgrade-cost {
+            background: linear-gradient(135deg, #ffd43b, #ff6b6b);
+            color: #000;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        /* ТАБЛИЦА ЛИДЕРОВ */
+        .leaderboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding: 0 5px;
+        }
+
+        .leaderboard-title {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .refresh-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .leaderboard-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .leader-item {
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .leader-item:hover {
+            background: rgba(255,255,255,0.15);
+            transform: translateX(5px);
+        }
+
+        .leader-item.current-player {
+            border-color: #ffd43b;
+            background: rgba(255, 212, 59, 0.1);
+        }
+
+        .rank {
+            font-size: 24px;
+            font-weight: bold;
+            width: 40px;
+            text-align: center;
+        }
+
+        .rank.gold { color: #ffd700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+        .rank.silver { color: #c0c0c0; }
+        .rank.bronze { color: #cd7f32; }
+
+        .leader-avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.3);
+            object-fit: cover;
+        }
+
+        .leader-info {
+            flex: 1;
+        }
+
+        .leader-name {
+            font-weight: bold;
+            font-size: 15px;
+            margin-bottom: 2px;
+        }
+
+        .leader-status {
+            font-size: 12px;
+            opacity: 0.7;
+        }
+
+        .leader-score {
+            font-size: 18px;
+            font-weight: bold;
+            color: #ffd43b;
+        }
+
+        /* ДРУЗЬЯ */
+        .friends-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .action-btn {
+            flex: 1;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.2s;
+        }
+
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+
+        .friends-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .friend-item {
+            background: rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .friend-item:hover {
+            background: rgba(255,255,255,0.15);
+        }
+
+        .online-indicator {
+            width: 12px;
+            height: 12px;
+            background: #4ade80;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            border: 2px solid #302b63;
+            box-shadow: 0 0 8px #4ade80;
+        }
+
+        .avatar-wrapper {
+            position: relative;
+        }
+
+        .battle-btn {
+            background: linear-gradient(135deg, #ff6b6b, #c92a2a);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* БОЙ */
+        .battle-section {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 1000;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        .battle-section.active {
+            display: flex;
+        }
+
+        .battle-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .battle-timer {
+            font-size: 48px;
+            font-weight: bold;
+            color: #ff6b6b;
+            margin: 20px 0;
+        }
+
+        .battle-players {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .battle-player {
+            text-align: center;
+            flex: 1;
+        }
+
+        .vs {
+            font-size: 36px;
+            font-weight: bold;
+            color: #ffd43b;
+            text-shadow: 0 0 20px rgba(255, 212, 59, 0.5);
+        }
+
+        .battle-score {
+            font-size: 36px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .battle-planet {
+            width: 150px;
+            height: 150px;
+            margin: 0 auto;
+        }
+
+        .close-battle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        /* УВЕДОМЛЕНИЯ */
+        .toast {
+            position: fixed;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transition: transform 0.3s;
+            z-index: 2000;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* АНИМАЦИИ */
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: -1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: moveUp 10s linear infinite;
+        }
+
+        @keyframes moveUp {
+            from { transform: translateY(100vh); }
+            to { transform: translateY(-100px); }
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 200px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: #ffd43b;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    
+    <div class="container">
+        <div class="header">
+            <div class="player-info">
+                <img src="" alt="Avatar" class="avatar" id="userAvatar">
+                <div>
+                    <div class="player-name" id="userName">Player</div>
+                    <div style="font-size: 12px; opacity: 0.7;">🌟 Космический Кликер</div>
+                </div>
+            </div>
+            <div class="score" id="score">0</div>
+            <div class="stats-row">
+                <div class="stat">⚡ <span id="clickPower">1</span>/клик</div>
+                <div class="stat">🚀 <span id="perSecond">0</span>/сек</div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('game')">🎮 Игра</div>
+            <div class="tab" onclick="switchTab('shop')">🛒 Магазин</div>
+            <div class="tab" onclick="switchTab('leaders')">🏆 Лидеры</div>
+            <div class="tab" onclick="switchTab('friends')">👥 Друзья</div>
+        </div>
+
+        <div class="content">
+            <!-- ИГРА -->
+            <div class="page active" id="page-game">
+                <div class="planet-section">
+                    <div class="planet-container">
+                        <div class="planet" id="planet">
+                            <div class="crater" style="width: 25px; height: 25px; top: 25%; left: 25%;"></div>
+                            <div class="crater" style="width: 18px; height: 18px; top: 55%; left: 60%;"></div>
+                            <div class="crater" style="width: 12px; height: 12px; top: 40%; left: 70%;"></div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; opacity: 0.8; font-size: 14px;">
+                        Кликай по планете!<br>
+                        Собирай звёзды и прокачивайся!
+                    </div>
+                </div>
+            </div>
+
+            <!-- МАГАЗИН -->
+            <div class="page" id="page-shop">
+                <div class="shop-grid" id="shopGrid"></div>
+            </div>
+
+            <!-- ЛИДЕРБОРД -->
+            <div class="page" id="page-leaders">
+                <div class="leaderboard-header">
+                    <div class="leaderboard-title">🏆 Топ игроков</div>
+                    <button class="refresh-btn" onclick="loadLeaderboard()">🔄 Обновить</button>
+                </div>
+                <div class="leaderboard-list" id="leaderboardList">
+                    <div class="loading"><div class="spinner"></div></div>
+                </div>
+            </div>
+
+            <!-- ДРУЗЬЯ -->
+            <div class="page" id="page-friends">
+                <div class="friends-actions">
+                    <button class="action-btn" onclick="inviteFriend()">📨 Пригласить</button>
+                    <button class="action-btn" onclick="shareScore()">📤 Поделиться</button>
+                </div>
+                <div class="friends-list" id="friendsList">
+                    <div class="loading"><div class="spinner"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- БОЙ -->
+    <div class="battle-section" id="battleSection">
+        <button class="close-battle" onclick="closeBattle()">✕</button>
+        <div class="battle-header">
+            <h2>⚔️ БИТВА!</h2>
+            <p>Кто больше кликнет за 30 секунд?</p>
+        </div>
+        <div class="battle-timer" id="battleTimer">30</div>
+        <div class="battle-players">
+            <div class="battle-player">
+                <img src="" class="avatar" id="battleAvatar1" style="width: 60px; height: 60px;">
+                <div id="battleName1">Ты</div>
+                <div class="battle-score" id="battleScore1">0</div>
+            </div>
+            <div class="vs">VS</div>
+            <div class="battle-player">
+                <img src="" class="avatar" id="battleAvatar2" style="width: 60px; height: 60px;">
+                <div id="battleName2">Соперник</div>
+                <div class="battle-score" id="battleScore2">0</div>
+            </div>
+        </div>
+        <div class="planet battle-planet" id="battlePlanet" style="background: radial-gradient(circle at 30% 30%, #667eea, #764ba2);">
+            <div class="crater" style="width: 20px; height: 20px; top: 30%; left: 30%;"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+        tg.enableClosingConfirmation();
+
+        // Игровые данные
+        let game = {
+            score: 0,
+            clickPower: 1,
+            perSecond: 0,
+            userId: null,
+            username: 'Player',
+            avatar: '',
+            upgrades: [
+                { id: 1, name: 'Спутник', desc: '+1 звезда/сек', icon: '🛰️', cost: 50, type: 'auto', value: 1, count: 0 },
+                { id: 2, name: 'Робот-шахтёр', desc: '+5 звёзд/сек', icon: '🤖', cost: 250, type: 'auto', value: 5, count: 0 },
+                { id: 3, name: 'Космическая ферма', desc: '+25 звёзд/сек', icon: '🌾', cost: 1000, type: 'auto', value: 25, count: 0 },
+                { id: 4, name: 'Усилитель клика', desc: 'x2 к силе клика', icon: '⚡', cost: 500, type: 'click', value: 2, count: 0 },
+                { id: 5, name: 'Планетарный завод', desc: '+100 звёзд/сек', icon: '🏭', cost: 5000, type: 'auto', value: 100, count: 0 },
+                { id: 6, name: 'Звездолёт', desc: '+500 звёзд/сек', icon: '🚀', cost: 25000, type: 'auto', value: 500, count: 0 }
+            ],
+            battle: {
+                active: false,
+                opponent: null,
+                myScore: 0,
+                opponentScore: 0,
+                timeLeft: 30
+            }
+        };
+
+        // Инициализация пользователя
+        function initUser() {
+            if (tg.initDataUnsafe?.user) {
+                const user = tg.initDataUnsafe.user;
+                game.userId = user.id;
+                game.username = user.first_name + (user.last_name ? ' ' + user.last_name : '');
+                game.avatar = user.photo_url || `https://ui-avatars.com/api/?name=${encodeURIComponent(game.username)}&background=random`;
+                
+                document.getElementById('userName').textContent = game.username;
+                document.getElementById('userAvatar').src = game.avatar;
+            } else {
+                // Для тестирования без Telegram
+                game.userId = 'test_' + Math.random().toString(36).substr(2, 9);
+                game.avatar = `https://ui-avatars.com/api/?name=Player&background=random`;
+                document.getElementById('userAvatar').src = game.avatar;
+            }
+        }
+
+        // Загрузка игры
+        function loadGame() {
+            const saved = localStorage.getItem('cosmicClicker_v2');
+            if (saved) {
+                const data = JSON.parse(saved);
+                game.score = data.score || 0;
+                game.clickPower = data.clickPower || 1;
+                game.perSecond = data.perSecond || 0;
+                if (data.upgrades) {
+                    game.upgrades = data.upgrades;
+                }
+            }
+            updateUI();
+        }
+
+        // Сохранение
+        function saveGame() {
+            localStorage.setItem('cosmicClicker_v2', JSON.stringify({
+                score: game.score,
+                clickPower: game.clickPower,
+                perSecond: game.perSecond,
+                upgrades: game.upgrades
+            }));
+            syncWithServer();
+        }
+
+        // Синхронизация с сервером (имитация)
+        async function syncWithServer() {
+            // Здесь должен быть реальный API-запрос
+            // Для демо используем localStorage как "сервер"
+            const allPlayers = JSON.parse(localStorage.getItem('allPlayers') || '[]');
+            const playerIndex = allPlayers.findIndex(p => p.id === game.userId);
+            
+            const playerData = {
+                id: game.userId,
+                name: game.username,
+                avatar: game.avatar,
+                score: Math.floor(game.score),
+                clickPower: game.clickPower,
+                perSecond: game.perSecond,
+                lastUpdate: Date.now()
+            };
+
+            if (playerIndex >= 0) {
+                allPlayers[playerIndex] = playerData;
+            } else {
+                allPlayers.push(playerData);
+            }
+
+            localStorage.setItem('allPlayers', JSON.stringify(allPlayers));
+        }
+
+        // Клик по планете
+        document.getElementById('planet').addEventListener('click', function(e) {
+            if (game.battle.active) return;
+            
+            game.score += game.clickPower;
+            
+            // Визуальный эффект
+            const ripple = document.createElement('div');
+            ripple.className = 'click-effect';
+            this.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 600);
+
+            // Плавающий текст
+            const floating = document.createElement('div');
+            floating.className = 'floating-text';
+            floating.textContent = '+' + game.clickPower;
+            floating.style.left = (e.pageX - 20) + 'px';
+            floating.style.top = (e.pageY - 20) + 'px';
+            document.body.appendChild(floating);
+            setTimeout(() => floating.remove(), 1000);
+
+            // Вибрация
+            if (tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+
+            updateUI();
+            saveGame();
+        });
+
+        // Автоклик
+        setInterval(() => {
+            if (game.perSecond > 0 && !game.battle.active) {
+                game.score += game.perSecond / 10;
+                updateUI();
+            }
+        }, 100);
+
+        // Обновление интерфейса
+        function updateUI() {
+            document.getElementById('score').textContent = Math.floor(game.score).toLocaleString();
+            document.getElementById('clickPower').textContent = game.clickPower;
+            document.getElementById('perSecond').textContent = game.perSecond;
+            renderShop();
+        }
+
+        // Магазин
+        function renderShop() {
+            const grid = document.getElementById('shopGrid');
+            grid.innerHTML = '';
+            
+            game.upgrades.forEach(upgrade => {
+                const card = document.createElement('div');
+                card.className = `upgrade-card ${game.score < upgrade.cost ? 'disabled' : ''}`;
+                card.innerHTML = `
+                    <div style="display: flex; align-items: center;">
+                        <div class="upgrade-icon">${upgrade.icon}</div>
+                        <div class="upgrade-info">
+                            <div class="upgrade-name">${upgrade.name}</div>
+                            <div class="upgrade-desc">${upgrade.desc}</div>
+                            ${upgrade.count > 0 ? `<div class="upgrade-count">Куплено: ${upgrade.count}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="upgrade-cost">${upgrade.cost.toLocaleString()}⭐</div>
+                `;
+                card.onclick = () => buyUpgrade(upgrade);
+                grid.appendChild(card);
+            });
+        }
+
+        function buyUpgrade(upgrade) {
+            if (game.score >= upgrade.cost) {
+                game.score -= upgrade.cost;
+                upgrade.count++;
+                upgrade.cost = Math.floor(upgrade.cost * 1.4);
+                
+                if (upgrade.type === 'auto') {
+                    game.perSecond += upgrade.value;
+                } else if (upgrade.type === 'click') {
+                    game.clickPower *= upgrade.value;
+                }
+                
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.notificationOccurred('success');
+                }
+                
+                showToast(`Куплено: ${upgrade.name}!`);
+                updateUI();
+                saveGame();
+            } else {
+                showToast('Недостаточно звёзд!', 'error');
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.notificationOccurred('error');
+                }
+            }
+        }
+
+        // Таблица лидеров
+        async function loadLeaderboard() {
+            const list = document.getElementById('leaderboardList');
+            list.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+            
+            // Имитация загрузки с сервера
+            setTimeout(() => {
+                const allPlayers = JSON.parse(localStorage.getItem('allPlayers') || '[]');
+                
+                // Добавляем ботов для демо
+                const bots = [
+                    { id: 'bot1', name: 'Cosmic King', avatar: 'https://ui-avatars.com/api/?name=CK&background=ff6b6b', score: 999999, perSecond: 999 },
+                    { id: 'bot2', name: 'Star Master', avatar: 'https://ui-avatars.com/api/?name=SM&background=4ecdc4', score: 555555, perSecond: 555 },
+                    { id: 'bot3', name: 'Galaxy Lord', avatar: 'https://ui-avatars.com/api/?name=GL&background=ffe66d', score: 333333, perSecond: 333 }
+                ];
+                
+                const all = [...allPlayers, ...bots].sort((a, b) => b.score - a.score);
+                
+                list.innerHTML = '';
+                all.slice(0, 20).forEach((player, index) => {
+                    const item = document.createElement('div');
+                    item.className = `leader-item ${player.id === game.userId ? 'current-player' : ''}`;
+                    
+                    let rankClass = '';
+                    if (index === 0) rankClass = 'gold';
+                    else if (index === 1) rankClass = 'silver';
+                    else if (index === 2) rankClass = 'bronze';
+                    
+                    item.innerHTML = `
+                        <div class="rank ${rankClass}">#${index + 1}</div>
+                        <div class="avatar-wrapper">
+                            <img src="${player.avatar}" class="leader-avatar">
+                            ${player.id !== game.userId ? '<div class="online-indicator"></div>' : ''}
+                        </div>
+                        <div class="leader-info">
+                            <div class="leader-name">${player.name} ${player.id === game.userId ? '(Ты)' : ''}</div>
+                            <div class="leader-status">${player.perSecond || 0}⭐/сек</div>
+                        </div>
+                        <div class="leader-score">${player.score.toLocaleString()}⭐</div>
+                    `;
+                    list.appendChild(item);
+                });
+            }, 500);
+        }
+
+        // Друзья
+        function loadFriends() {
+            const list = document.getElementById('friendsList');
+            
+            // Имитация списка друзей
+            const friends = [
+                { id: 'friend1', name: 'Alex', avatar: 'https://ui-avatars.com/api/?name=Alex&background=667eea', score: 15000, online: true },
+                { id: 'friend2', name: 'Maria', avatar: 'https://ui-avatars.com/api/?name=Maria&background=ff6b6b', score: 8500, online: false },
+                { id: 'friend3', name: 'John', avatar: 'https://ui-avatars.com/api/?name=John&background=4ecdc4', score: 23000, online: true }
+            ];
+            
+            list.innerHTML = '';
+            friends.forEach(friend => {
+                const item = document.createElement('div');
+                item.className = 'friend-item';
+                item.innerHTML = `
+                    <div class="avatar-wrapper">
+                        <img src="${friend.avatar}" class="leader-avatar">
+                        ${friend.online ? '<div class="online-indicator"></div>' : ''}
+                    </div>
+                    <div class="leader-info" style="flex: 1;">
+                        <div class="leader-name">${friend.name}</div>
+                        <div class="leader-status">${friend.online ? 'В сети' : 'Был(а) недавно'} • ${friend.score.toLocaleString()}⭐</div>
+                    </div>
+                    <button class="battle-btn" onclick="startBattle('${friend.id}', '${friend.name}', '${friend.avatar}')">Бой!</button>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        // Бой с другом
+        function startBattle(opponentId, opponentName, opponentAvatar) {
+            game.battle.active = true;
+            game.battle.opponent = { id: opponentId, name: opponentName, avatar: opponentAvatar };
+            game.battle.myScore = 0;
+            game.battle.opponentScore = 0;
+            game.battle.timeLeft = 30;
+            
+            document.getElementById('battleName1').textContent = game.username;
+            document.getElementById('battleAvatar1').src = game.avatar;
+            document.getElementById('battleName2').textContent = opponentName;
+            document.getElementById('battleAvatar2').src = opponentAvatar;
+            document.getElementById('battleScore1').textContent = '0';
+            document.getElementById('battleScore2').textContent = '0';
+            
+            document.getElementById('battleSection').classList.add('active');
+            
+            // Таймер боя
+            const timerInterval = setInterval(() => {
+                game.battle.timeLeft--;
+                document.getElementById('battleTimer').textContent = game.battle.timeLeft;
+                
+                // Имитация кликов противника
+                if (Math.random() > 0.3) {
+                    game.battle.opponentScore += Math.floor(Math.random() * 5) + 1;
+                    document.getElementById('battleScore2').textContent = game.battle.opponentScore;
+                }
+                
+                if (game.battle.timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endBattle();
+                }
+            }, 1000);
+            
+            // Клики в бою
+            document.getElementById('battlePlanet').onclick = function(e) {
+                game.battle.myScore += game.clickPower;
+                document.getElementById('battleScore1').textContent = game.battle.myScore;
+                
+                // Эффекты
+                const ripple = document.createElement('div');
+                ripple.className = 'click-effect';
+                this.appendChild(ripple);
+                setTimeout(() => ripple.remove(), 600);
+                
+                if (tg.HapticFeedback) {
+                    tg.HapticFeedback.impactOccurred('light');
+                }
+            };
+        }
+
+        function endBattle() {
+            const won = game.battle.myScore > game.battle.opponentScore;
+            const title = won ? '🎉 Победа!' : '😔 Поражение';
+            const message = won 
+                ? `Ты победил ${game.battle.opponent.name}!\n${game.battle.myScore} vs ${game.battle.opponentScore}` 
+                : `${game.battle.opponent.name} победил!\n${game.battle.opponentScore} vs ${game.battle.myScore}`;
+            
+            if (tg.showPopup) {
+                tg.showPopup({
+                    title: title,
+                    message: message,
+                    buttons: [{ id: 'ok', text: 'Круто!' }]
+                });
+            } else {
+                alert(title + '\n' + message);
+            }
+            
+            // Награда за победу
+            if (won) {
+                game.score += 1000;
+                showToast('Награда за победу: +1000⭐');
+                saveGame();
+            }
+            
+            closeBattle();
+        }
+
+        function closeBattle() {
+            game.battle.active = false;
+            document.getElementById('battleSection').classList.remove('active');
+            updateUI();
+        }
+
+        // Пригласить друга
+        function inviteFriend() {
+            if (tg.openTelegramLink) {
+                const text = `Присоединяйся ко мне в Cosmic Clicker! Мой рекорд: ${Math.floor(game.score)}⭐`;
+                tg.openTelegramLink(`https://t.me/share/url?url=https://t.me/your_bot?startapp&text=${encodeURIComponent(text)}`);
+            } else {
+                showToast('Ссылка скопирована!');
+            }
+        }
+
+        // Поделиться счетом
+        function shareScore() {
+            const text = `Я собрал ${Math.floor(game.score)}⭐ в Cosmic Clicker! Попробуй побить мой рекорд! 🚀`;
+            if (tg.openTelegramLink) {
+                tg.openTelegramLink(`https://t.me/share/url?url=https://t.me/your_bot?startapp&text=${encodeURIComponent(text)}`);
+            }
+        }
+
+        // Навигация
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(`page-${tab}`).classList.add('active');
+            
+            if (tab === 'leaders') loadLeaderboard();
+            if (tab === 'friends') loadFriends();
+        }
+
+        // Утилиты
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.background = type === 'error' 
+                ? 'linear-gradient(135deg, #ff6b6b, #c92a2a)' 
+                : 'linear-gradient(135deg, #667eea, #764ba2)';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // Частицы
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 30; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = Math.random() * 100 + '%';
+                p.style.animationDelay = Math.random() * 10 + 's';
+                p.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                container.appendChild(p);
+            }
+        }
+
+        // Инициализация
+        initUser();
+        loadGame();
+        createParticles();
+        loadLeaderboard();
+
+        // Автосохранение каждые 5 секунд
+        setInterval(saveGame, 5000);
+        
+        // Синхронизация при возвращении в приложение
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                syncWithServer();
+            }
+        });
+    </script>
+</body>
+</html>
+
+                        
